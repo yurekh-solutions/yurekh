@@ -206,7 +206,7 @@ const Header = () => {
 
           {/* WhatsApp - Right Side */}
           <a
-            href="https://wa.me/9136242706"
+            href="https://wa.me/919136242706"
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-1.5 md:gap-2 text-white/90 hover:text-[#1BE1D3] transition-colors flex-shrink-0"

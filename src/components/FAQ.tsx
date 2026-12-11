@@ -215,7 +215,7 @@ const FAQ = () => {
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Button 
                 className="bg-primary hover:bg-primary/90 group"
-                onClick={() => window.open('https://wa.me/9136242706', '_blank')}
+                onClick={() => window.open('https://wa.me/919136242706', '_blank')}
               >
                 <MessageCircle className="mr-2 h-4 w-4 group-hover:scale-110 transition-transform" />
                 Chat on WhatsApp

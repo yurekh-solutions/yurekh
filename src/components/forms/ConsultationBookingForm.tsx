@@ -69,7 +69,9 @@ ${formData.requirements}
 *Consultation Booking via Yurekh Solutions*
 *Payment processing will be handled after confirmation*`;
 
-    const whatsappUrl = `https://wa.me/9136242706?text=${encodeURIComponent(whatsappMessage)}`;
+    // The real business line is 919136242706. This had one digit dropped, so every
+    // consultation booking opened a WhatsApp link to a number that is not ours.
+    const whatsappUrl = `https://wa.me/919136242706?text=${encodeURIComponent(whatsappMessage)}`;
     window.open(whatsappUrl, '_blank');
     
     toast.success("Booking request sent!", {

@@ -80,7 +80,8 @@ ${formData.coverLetter}
 *Job Application via Yurekh Solutions Careers*
 *Resume attachment will be shared separately*`;
 
-    const whatsappUrl = `https://wa.me/9136242706?text=${encodeURIComponent(whatsappMessage)}`;
+    // Same digits as the number in the Organization schema; this had one dropped.
+    const whatsappUrl = `https://wa.me/919136242706?text=${encodeURIComponent(whatsappMessage)}`;
     window.open(whatsappUrl, '_blank');
     
     toast.success("Application sent successfully!", {

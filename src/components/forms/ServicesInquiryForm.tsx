@@ -68,7 +68,8 @@ ${formData.message}
 ---
 *Sent via Yurekh Solutions Website*`;
 
-    const whatsappUrl = `https://wa.me/9136242706?text=${encodeURIComponent(whatsappMessage)}`;
+    // Same digits as the number in the Organization schema; this had one dropped.
+    const whatsappUrl = `https://wa.me/919136242706?text=${encodeURIComponent(whatsappMessage)}`;
     window.open(whatsappUrl, '_blank');
     
     toast.success("Redirecting to WhatsApp...", {
