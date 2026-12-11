@@ -19,6 +19,10 @@ const sitemapData = [
       { name: "Services", href: "/services" },
       { name: "Blog", href: "/blogs" },
       { name: "Contact", href: "/#contact" },
+      // Anchor text on the parent company's own domain is what ties the one-word
+      // brand to the URL. Only the two links that already exist here were relabelled
+      // — no AINOS copy was added to yurekh.com.
+      { name: "AINOSSUITE", href: "https://ainossuite.com/", external: true },
       { name: "AINOS Business Suite", href: "https://ainossuite.com/", external: true },
     ],
   },

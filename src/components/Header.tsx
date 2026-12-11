@@ -142,7 +142,10 @@ const Header = () => {
       ],
     },
     { name: "Case Study", href: "/case-study" },
-    { name: "AINOS", href: "https://ainossuite.com/", external: true },
+    // Anchor text on the parent company's own domain is what tells Google which
+    // entity the one-word brand belongs to. It read "AINOS" — the string a Nasdaq
+    // robotics company owns — so every link here reinforced the wrong entity.
+    { name: "AINOSSUITE", href: "https://ainossuite.com/", external: true },
   ];
 
   const handleDropdownEnter = (name: string) => {
