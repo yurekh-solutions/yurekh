@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -13,11 +13,38 @@ import yurekhLogo from "../assets/yurekhlog.webp";
 
 const poppins = { fontFamily: "Poppins, sans-serif" };
 
+// One consultation closes the whole day for that date. Booked days are kept
+// in this browser so the picker reopens on the next free day instead of
+// offering slots on a day that is already taken.
+const BOOKED_KEY = "yurekh_consultation_booked_days";
+const dateKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const loadBookedDays = (): string[] => {
+  try {
+    if (typeof window === "undefined") return [];
+    const raw = window.localStorage.getItem(BOOKED_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+};
+const nextAvailableDay = (from: Date, booked: string[]): Date => {
+  const d = new Date(from);
+  for (let i = 0; i < 90; i++) {
+    if (!booked.includes(dateKey(d))) return d;
+    d.setDate(d.getDate() + 1);
+  }
+  return d;
+};
+const weekOffsetFor = (today: Date, d: Date) =>
+  Math.max(0, Math.floor(Math.round((d.getTime() - today.getTime()) / 86400000) / 7));
+
 const BookingForm = () => {
   const today = (() => { const t = new Date(); t.setHours(0, 0, 0, 0); return t; })();
 
-  const [weekOffset, setWeekOffset] = useState(0);
-  const [selectedDate, setSelectedDate] = useState<Date>(today);
+  const [bookedDays, setBookedDays] = useState<string[]>(() => loadBookedDays());
+  const [weekOffset, setWeekOffset] = useState(() => weekOffsetFor(today, nextAvailableDay(today, loadBookedDays())));
+  const [selectedDate, setSelectedDate] = useState<Date>(() => nextAvailableDay(today, loadBookedDays()));
   const [selectedTime, setSelectedTime] = useState<string>('');
   const [formData, setFormData] = useState({
     firstName: '', phone: '', email: '', companyName: '', website: '',
@@ -29,6 +56,28 @@ const BookingForm = () => {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  // A booking made in another tab of this browser closes the day here too —
+  // the picker then jumps to the next free day.
+  useEffect(() => {
+    if (booked || step !== 1) return;
+    const sync = () => {
+      const latest = loadBookedDays();
+      setBookedDays(latest);
+      if (latest.includes(dateKey(selectedDate))) {
+        const next = nextAvailableDay(selectedDate, latest);
+        setSelectedDate(next);
+        setSelectedTime('');
+        setWeekOffset(weekOffsetFor(today, next));
+      }
+    };
+    window.addEventListener('storage', sync);
+    window.addEventListener('focus', sync);
+    return () => {
+      window.removeEventListener('storage', sync);
+      window.removeEventListener('focus', sync);
+    };
+  }, [booked, step, selectedDate, today]);
+
   // 7-day week strip starting from today (past dates never rendered)
   const weekDays = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(today);
@@ -37,7 +86,8 @@ const BookingForm = () => {
   });
   const weekLabel = `${weekDays[0].toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – ${weekDays[6].toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
 
-  const timeSlots = ['06:30 PM', '07:00 PM', '07:30 PM', '08:00 PM', '08:30 PM', '09:00 PM', '09:30 PM', '10:00 PM'];
+  const morningSlots = ['10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM', '12:00 PM', '12:30 PM', '01:00 PM'];
+  const eveningSlots = ['06:30 PM', '07:00 PM', '07:30 PM', '08:00 PM', '08:30 PM', '09:00 PM', '09:30 PM', '10:00 PM'];
   const industries = ['Healthcare', 'E-commerce', 'Real Estate', 'Professional Services', 'Technology', 'Education', 'Manufacturing', 'Retail', 'Finance', 'Food & Beverage', 'Fitness & Wellness', 'Other'];
   const businessSizes = ['Solo Entrepreneur', '2-10 Employees', '11-50 Employees', '51-200 Employees', '200+ Employees'];
   const goalOptions = [
@@ -80,6 +130,16 @@ const BookingForm = () => {
     return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('Consultation Request — Yurekh Solutions (pending confirmation)')}&dates=${fmt(startDate)}/${fmt(endDate)}&details=${details}&location=${encodeURIComponent('Online — Meet link follows confirmation')}&sf=true`;
   };
 
+  const markDayBooked = (date: Date) => {
+    const next = Array.from(new Set([...bookedDays, dateKey(date)]));
+    setBookedDays(next);
+    try {
+      window.localStorage.setItem(BOOKED_KEY, JSON.stringify(next));
+    } catch {
+      // storage blocked — the day still closes for this visit
+    }
+  };
+
   const handleSubmit = async () => {
     if (!formData.firstName || !formData.phone || !formData.email || !selectedTime || !formData.agreement) {
       alert('Please fill in all required fields and accept the agreement.');
@@ -111,6 +171,8 @@ const BookingForm = () => {
       setSubmitError(result.error || 'Delivery failed');
       return;
     }
+    // This date is now taken — the whole day closes and the picker moves on.
+    markDayBooked(selectedDate);
     // Open Google Calendar so the visitor can add the requested slot to their calendar
     window.open(generateGoogleCalendarLink(), '_blank');
     setBooked(true);
@@ -140,7 +202,7 @@ const BookingForm = () => {
   };
 
   const stepMeta = [
-    { n: 1, title: 'Choose your slot', sub: 'Pick a day and evening time (IST)' },
+    { n: 1, title: 'Choose your slot', sub: 'Pick a day and morning or evening time (IST)' },
     { n: 2, title: 'Your details', sub: 'Tell us about you and your business' },
         { n: 3, title: 'Review & submit', sub: 'Review your consultation request' },
   ];
@@ -324,7 +386,14 @@ const BookingForm = () => {
                       </div>
 
                       <button
-                        onClick={() => { setBooked(false); goTo(1); }}
+                        onClick={() => {
+                          const next = nextAvailableDay(selectedDate, bookedDays);
+                          setSelectedDate(next);
+                          setWeekOffset(weekOffsetFor(today, next));
+                          setSelectedTime('');
+                          setBooked(false);
+                          goTo(1);
+                        }}
                         className="mt-6 text-white/40 text-[13px] hover:text-[#1BE1D3] transition-colors duration-200 underline underline-offset-4"
                         style={poppins}
                       >
@@ -368,38 +437,75 @@ const BookingForm = () => {
                         {weekDays.map((d, i) => {
                           const isSelected = selectedDate.toDateString() === d.toDateString();
                           const isToday = d.toDateString() === today.toDateString();
+                          const isBooked = bookedDays.includes(dateKey(d));
                           return (
                             <button
                               key={i}
-                              onClick={() => setSelectedDate(d)}
-                              className={`flex flex-col items-center gap-1.5 sm:gap-2 py-3 sm:py-4 rounded-2xl border transition-all duration-200
-                                ${isSelected
-                                  ? 'bg-[#1BE1D3] border-[#1BE1D3] shadow-[0_8px_26px_rgba(27,225,211,0.35)]'
-                                  : 'border-white/10 bg-white/[0.02] hover:border-[#1BE1D3]/40 hover:bg-[#1BE1D3]/[0.05]'}`}
+                              onClick={() => { setSelectedDate(d); setSelectedTime(''); }}
+                              disabled={isBooked}
+                              aria-label={isBooked ? `${d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} — fully booked` : undefined}
+                              title={isBooked ? 'Fully booked' : undefined}
+                              className={`flex flex-col items-center justify-center gap-1.5 sm:gap-2 py-3 sm:py-4 rounded-2xl border transition-all duration-200
+                                ${isBooked
+                                  ? 'border-white/[0.06] bg-white/[0.01] cursor-not-allowed'
+                                  : isSelected
+                                    ? 'bg-[#1BE1D3] border-[#1BE1D3] shadow-[0_8px_26px_rgba(27,225,211,0.35)]'
+                                    : 'border-white/10 bg-white/[0.02] hover:border-[#1BE1D3]/40 hover:bg-[#1BE1D3]/[0.05]'}`}
                             >
-                              <span className={`text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.12em] ${isSelected ? 'text-black/60' : 'text-white/40'}`} style={poppins}>
+                              <span className={`text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.12em] ${isBooked ? 'text-white/20' : isSelected ? 'text-black/60' : 'text-white/40'}`} style={poppins}>
                                 {d.toLocaleDateString('en-US', { weekday: 'short' })}
                               </span>
-                              <span className={`text-[16px] sm:text-[20px] font-semibold leading-none ${isSelected ? 'text-black' : isToday ? 'text-[#1BE1D3]' : 'text-white/85'}`}>
+                              <span className={`text-[16px] sm:text-[20px] font-semibold leading-none ${isBooked ? 'text-white/20' : isSelected ? 'text-black' : isToday ? 'text-[#1BE1D3]' : 'text-white/85'}`}>
                                 {d.getDate()}
                               </span>
-                              <span className={`w-1 h-1 rounded-full ${isToday ? (isSelected ? 'bg-black/50' : 'bg-[#1BE1D3]') : 'bg-transparent'}`} />
+                              {isBooked ? (
+                                <span className="text-[8px] sm:text-[9px] font-semibold uppercase tracking-[0.08em] text-white/30" style={poppins}>
+                                  Full
+                                </span>
+                              ) : (
+                                <span className={`w-1 h-1 rounded-full ${isToday ? (isSelected ? 'bg-black/50' : 'bg-[#1BE1D3]') : 'bg-transparent'}`} />
+                              )}
                             </button>
                           );
                         })}
                       </div>
 
-                      {/* Time slots */}
-                      <div className="flex items-center justify-between mb-4">
+                      {/* Time slots — morning */}
+                      <div className="flex items-center justify-between mb-3">
                         <span className="text-[#1BE1D3] font-semibold text-[12px] tracking-[0.3em] uppercase">
-                          EVENING SLOTS
+                          MORNING SLOTS
                         </span>
                         <span className="flex items-center gap-1.5 text-white/40 text-[11px]" style={poppins}>
                           <Clock className="w-3.5 h-3.5 text-[#1BE1D3]/60" /> IST (GMT+5:30)
                         </span>
                       </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 mb-7">
+                        {morningSlots.map(t => {
+                          const isSelected = selectedTime === t;
+                          return (
+                            <button
+                              key={t}
+                              onClick={() => setSelectedTime(t)}
+                              className={`flex items-center justify-center gap-1.5 py-3.5 rounded-xl text-[13px] transition-all duration-200 ${isSelected
+                                ? 'bg-[#1BE1D3] text-black font-semibold shadow-[0_6px_22px_rgba(27,225,211,0.3)]'
+                                : 'border border-white/10 bg-white/[0.02] text-white/60 hover:border-[#1BE1D3]/40 hover:text-[#1BE1D3] hover:bg-[#1BE1D3]/[0.05]'}`}
+                              style={poppins}
+                            >
+                              {isSelected && <Check className="w-3.5 h-3.5" />}
+                              {t}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Time slots — evening */}
+                      <div className="flex items-center justify-between mb-3">
+                        <span className="text-[#1BE1D3] font-semibold text-[12px] tracking-[0.3em] uppercase">
+                          EVENING SLOTS
+                        </span>
+                      </div>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 mb-8">
-                        {timeSlots.map(t => {
+                        {eveningSlots.map(t => {
                           const isSelected = selectedTime === t;
                           return (
                             <button
