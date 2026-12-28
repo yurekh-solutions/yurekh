@@ -6,6 +6,7 @@ import {
   serviceCategories,
 } from "@/data/services";
 import SEOHead from "@/components/SEOHead";
+import { brandKeywordString } from "@/lib/seo";
 import yurekhLogo from "../assets/yurekhlog.webp";
 import {
   CheckCircle,
@@ -222,7 +223,7 @@ const ServiceDetail = () => {
       keywordsMeta.setAttribute("name", "keywords");
       document.head.appendChild(keywordsMeta);
     }
-    keywordsMeta.setAttribute("content", result.service.keywords.join(", "));
+    keywordsMeta.setAttribute("content", brandKeywordString(result.service.name, result.service.keywords));
 
     window.scrollTo(0, 0);
   }, [result]);
@@ -265,7 +266,7 @@ const ServiceDetail = () => {
       <SEOHead
         title={service.seoTitle}
         description={service.seoDescription}
-        keywords={service.keywords.join(", ")}
+        keywords={brandKeywordString(service.name, service.keywords)}
         canonical={`https://yurekh.com/services/${service.slug}`}
         breadcrumbs={[
           { name: "Services", url: "https://yurekh.com/services" },

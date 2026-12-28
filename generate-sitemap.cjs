@@ -44,6 +44,7 @@ const staticRoutes = [
   { loc: "/", priority: "1.0", changefreq: "weekly", hreflang: true },
   { loc: "/about", priority: "0.8", changefreq: "monthly" },
   { loc: "/services", priority: "0.9", changefreq: "weekly" },
+  { loc: "/contact", priority: "0.9", changefreq: "monthly" },
   { loc: "/industries", priority: "0.8", changefreq: "monthly" },
   { loc: "/launch-in-india", priority: "0.9", changefreq: "weekly", hreflang: true },
   { loc: "/business-consulting", priority: "0.9", changefreq: "weekly" },
@@ -60,9 +61,20 @@ const staticRoutes = [
 
 const HREFLANGS = ["en", "en-in", "en-ae", "en-us", "en-gb", "en-sg", "en-au"];
 
+/* Keep lastmod stable across rebuilds: reuse the date already published for a
+   URL, stamp today only for URLs that are new. */
+const previous = new Map();
+try {
+  const old = read(path.join("public", "sitemap.xml"));
+  for (const m of old.matchAll(/<loc>([^<]+)<\/loc>\s*<lastmod>([^<]+)<\/lastmod>/g)) {
+    previous.set(m[1], m[2]);
+  }
+} catch {}
+
 const urlBlock = ({ loc, priority, changefreq, hreflang }) => {
   // Apache serves every page at its trailing-slash URL — sitemap must match.
   const full = loc === "/" ? `${DOMAIN}/` : `${DOMAIN}${loc}/`;
+  const lastmod = previous.get(full) || today;
   const alts = hreflang
     ? HREFLANGS.map(
         (h) => `    <xhtml:link rel="alternate" hreflang="${h}" href="${full}" />`
@@ -71,8 +83,8 @@ const urlBlock = ({ loc, priority, changefreq, hreflang }) => {
     : "";
   return `  <url>
     <loc>${full}</loc>
-    <lastmod>${today}</lastmod>
-${alts}    <changefreq>${changefreq}</changefreq>
+${alts}    <lastmod>${lastmod}</lastmod>
+    <changefreq>${changefreq}</changefreq>
     <priority>${priority}</priority>
   </url>`;
 };

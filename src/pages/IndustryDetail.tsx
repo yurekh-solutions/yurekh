@@ -6,6 +6,7 @@ import {
   industryCategories,
 } from "@/data/industries";
 import SEOHead from "@/components/SEOHead";
+import { brandKeywordString } from "@/lib/seo";
 import yurekhLogo from "../assets/yurekhlog.webp";
 import {
   CheckCircle,
@@ -77,7 +78,7 @@ const IndustryDetail = () => {
       <SEOHead
         title={industry.seoTitle}
         description={industry.seoDescription}
-        keywords={industry.keywords.join(", ")}
+        keywords={brandKeywordString(industry.name, industry.keywords, "solutions")}
         canonical={`https://yurekh.com/industries/${industry.slug}`}
         breadcrumbs={[
           { name: "Industries", url: "https://yurekh.com/industries" },
