@@ -76,12 +76,6 @@ const Contact = () => {
   ];
 
   const deskRows = [
-    {
-      key: "A",
-      label: "A",
-      value:
-        "01 Ram Raj Building, Vakola Bridge, Datta Mandir Road, Santacruz East, Mumbai – 400055, Maharashtra, India",
-    },
     { key: "E", label: "E", value: "connect@yurekh.com", href: "mailto:connect@yurekh.com" },
     { key: "P", label: "P", value: "+91 91362 42706", href: "tel:+919136242706" },
     { key: "H", label: "H", value: "Monday – Friday, 9:00 AM – 7:00 PM IST  ·  Saturday, 10:00 AM – 5:00 PM IST" },
@@ -187,10 +181,10 @@ const Contact = () => {
               ))}
             </ul>
 
-            {/* Studio address block */}
+            {/* Direct contact block */}
             <div className="mt-8 xs:mt-10">
               <h3 className="text-white text-[15px] xs:text-[16px] mb-4 xs:mb-5" style={{ ...montserrat, fontWeight: 600 }}>
-                Studio Address
+                Direct Contact
               </h3>
               <div className="grid grid-cols-[16px_minmax(0,1fr)] gap-x-3 gap-y-3">
                 {deskRows.map((row) => (

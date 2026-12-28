@@ -111,7 +111,7 @@ const staticRoutes = {
     description:
       "Contact Yurekh Solutions for business consulting, AI solutions, branding, and digital transformation. Call +91 91362 42706 or email connect@yurekh.com.",
     keywords:
-      "yurekh contact, contact yurekh solutions, yurekh solutions mumbai, connect@yurekh.com, business consulting contact, get a quote yurekh, yurekh office address",
+      "yurekh contact, contact yurekh solutions, yurekh solutions mumbai, connect@yurekh.com, business consulting contact, get a quote yurekh, yurekh phone number",
   },
   "/privacy": {
     title: "Privacy Policy",
