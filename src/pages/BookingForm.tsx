@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -28,24 +28,61 @@ const loadBookedDays = (): string[] => {
     return [];
   }
 };
-const nextAvailableDay = (from: Date, booked: string[]): Date => {
+const morningSlots = ['10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM', '12:00 PM', '12:30 PM', '01:00 PM'];
+const eveningSlots = ['06:30 PM', '07:00 PM', '07:30 PM', '08:00 PM', '08:30 PM', '09:00 PM', '09:30 PM', '10:00 PM'];
+const allSlots = [...morningSlots, ...eveningSlots];
+// Minutes since midnight for a slot label like "06:30 PM".
+const slotMinutes = (t: string): number => {
+  const [time, period] = t.split(' ');
+  const [hh, mm] = time.split(':').map(Number);
+  const h = (hh % 12) + (period === 'PM' ? 12 : 0);
+  return h * 60 + mm;
+};
+// Slots that are still ahead of `now` on the given day.
+const availableSlotsOn = (date: Date, now: Date): string[] => {
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  return allSlots.filter(t => {
+    const diffDays = Math.round((date.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86400000);
+    if (diffDays < 0) return false;
+    if (diffDays === 0) return slotMinutes(t) > nowMinutes;
+    return true;
+  });
+};
+// A day is open when it is not booked and still has at least one slot ahead.
+const nextAvailableDay = (from: Date, booked: string[], now: Date): Date => {
   const d = new Date(from);
   for (let i = 0; i < 90; i++) {
-    if (!booked.includes(dateKey(d))) return d;
+    if (!booked.includes(dateKey(d)) && availableSlotsOn(d, now).length > 0) return d;
     d.setDate(d.getDate() + 1);
   }
   return d;
 };
-const weekOffsetFor = (today: Date, d: Date) =>
-  Math.max(0, Math.floor(Math.round((d.getTime() - today.getTime()) / 86400000) / 7));
+// Monday-first grid of days for the month that contains `month`.
+const monthGrid = (month: Date): (Date | null)[] => {
+  const year = month.getFullYear();
+  const m = month.getMonth();
+  const lead = (new Date(year, m, 1).getDay() + 6) % 7;
+  const total = new Date(year, m + 1, 0).getDate();
+  const cells: (Date | null)[] = Array.from({ length: lead }, () => null);
+  for (let d = 1; d <= total; d++) cells.push(new Date(year, m, d));
+  while (cells.length % 7 !== 0) cells.push(null);
+  return cells;
+};
 
 const BookingForm = () => {
   const today = (() => { const t = new Date(); t.setHours(0, 0, 0, 0); return t; })();
 
   const [bookedDays, setBookedDays] = useState<string[]>(() => loadBookedDays());
-  const [weekOffset, setWeekOffset] = useState(() => weekOffsetFor(today, nextAvailableDay(today, loadBookedDays())));
-  const [selectedDate, setSelectedDate] = useState<Date>(() => nextAvailableDay(today, loadBookedDays()));
+  const [selectedDate, setSelectedDate] = useState<Date>(() => nextAvailableDay(today, loadBookedDays(), new Date()));
   const [selectedTime, setSelectedTime] = useState<string>('');
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [calendarMonth, setCalendarMonth] = useState<Date>(() => {
+    const d = nextAvailableDay(today, loadBookedDays(), new Date());
+    return new Date(d.getFullYear(), d.getMonth(), 1);
+  });
+  const [timeOpen, setTimeOpen] = useState(false);
+  const calendarRef = useRef<HTMLDivElement>(null);
+  const timeRef = useRef<HTMLDivElement>(null);
   const [formData, setFormData] = useState({
     firstName: '', phone: '', email: '', companyName: '', website: '',
     industry: '', businessSize: '', goals: [] as string[],
@@ -64,10 +101,9 @@ const BookingForm = () => {
       const latest = loadBookedDays();
       setBookedDays(latest);
       if (latest.includes(dateKey(selectedDate))) {
-        const next = nextAvailableDay(selectedDate, latest);
+        const next = nextAvailableDay(selectedDate, latest, new Date());
         setSelectedDate(next);
         setSelectedTime('');
-        setWeekOffset(weekOffsetFor(today, next));
       }
     };
     window.addEventListener('storage', sync);
@@ -78,16 +114,34 @@ const BookingForm = () => {
     };
   }, [booked, step, selectedDate, today]);
 
-  // 7-day week strip starting from today (past dates never rendered)
-  const weekDays = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(today);
-    d.setDate(today.getDate() + weekOffset * 7 + i);
-    return d;
-  });
-  const weekLabel = `${weekDays[0].toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – ${weekDays[6].toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+  // Close the date and time pickers on an outside click or Escape.
+  useEffect(() => {
+    if (!calendarOpen && !timeOpen) return;
+    const onPointer = (e: MouseEvent | TouchEvent) => {
+      const target = e.target as Node;
+      if (calendarRef.current && !calendarRef.current.contains(target)) setCalendarOpen(false);
+      if (timeRef.current && !timeRef.current.contains(target)) setTimeOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setCalendarOpen(false);
+      setTimeOpen(false);
+    };
+    document.addEventListener('mousedown', onPointer);
+    document.addEventListener('touchstart', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onPointer);
+      document.removeEventListener('touchstart', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [calendarOpen, timeOpen]);
 
-  const morningSlots = ['10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM', '12:00 PM', '12:30 PM', '01:00 PM'];
-  const eveningSlots = ['06:30 PM', '07:00 PM', '07:30 PM', '08:00 PM', '08:30 PM', '09:00 PM', '09:30 PM', '10:00 PM'];
+  const now = new Date();
+  const slotsLeft = availableSlotsOn(selectedDate, now);
+  const morningLeft = morningSlots.filter(t => slotsLeft.includes(t));
+  const eveningLeft = eveningSlots.filter(t => slotsLeft.includes(t));
+
   const industries = ['Healthcare', 'E-commerce', 'Real Estate', 'Professional Services', 'Technology', 'Education', 'Manufacturing', 'Retail', 'Finance', 'Food & Beverage', 'Fitness & Wellness', 'Other'];
   const businessSizes = ['Solo Entrepreneur', '2-10 Employees', '11-50 Employees', '51-200 Employees', '200+ Employees'];
   const goalOptions = [
@@ -387,9 +441,8 @@ const BookingForm = () => {
 
                       <button
                         onClick={() => {
-                          const next = nextAvailableDay(selectedDate, bookedDays);
+                          const next = nextAvailableDay(selectedDate, bookedDays, new Date());
                           setSelectedDate(next);
-                          setWeekOffset(weekOffsetFor(today, next));
                           setSelectedTime('');
                           setBooked(false);
                           goTo(1);
@@ -408,119 +461,246 @@ const BookingForm = () => {
                       initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }}
                       transition={{ duration: 0.3 }}
                     >
-                      {/* Week navigation */}
-                      <div className="flex items-center justify-between mb-4">
-                        <span className="text-[#1BE1D3] font-semibold text-[12px] tracking-[0.3em] uppercase">
-                          {weekLabel}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => setWeekOffset(Math.max(0, weekOffset - 1))}
-                            disabled={weekOffset === 0}
-                            aria-label="Previous week"
-                            className="w-9 h-9 rounded-full border border-white/10 bg-white/[0.03] flex items-center justify-center text-white/50 hover:text-[#1BE1D3] hover:border-[#1BE1D3]/40 disabled:opacity-25 disabled:cursor-not-allowed transition-all duration-200"
-                          >
-                            <ChevronLeft className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => setWeekOffset(weekOffset + 1)}
-                            aria-label="Next week"
-                            className="w-9 h-9 rounded-full border border-white/10 bg-white/[0.03] flex items-center justify-center text-white/50 hover:text-[#1BE1D3] hover:border-[#1BE1D3]/40 transition-all duration-200"
-                          >
-                            <ChevronRight className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
+                      {/* Date field — opens a full month calendar inline */}
+                      <div ref={calendarRef} className="mb-6">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCalendarMonth(new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1));
+                            setCalendarOpen(o => !o);
+                            setTimeOpen(false);
+                          }}
+                          aria-haspopup="dialog"
+                          aria-expanded={calendarOpen}
+                          aria-label="Choose a date"
+                          className="w-full flex items-center justify-between gap-3 px-4 sm:px-5 py-4 rounded-2xl border border-white/10 bg-white/[0.02] hover:border-[#1BE1D3]/40 hover:bg-[#1BE1D3]/[0.04] transition-all duration-200 text-left"
+                        >
+                          <span className="flex items-center gap-3 min-w-0">
+                            <span className="w-10 h-10 rounded-xl bg-[#1BE1D3]/10 border border-[#1BE1D3]/25 flex items-center justify-center flex-shrink-0">
+                              <Calendar className="w-4 h-4 text-[#1BE1D3]" />
+                            </span>
+                            <span className="min-w-0">
+                              <span className="block text-white/40 text-[10px] font-semibold uppercase tracking-[0.22em]" style={poppins}>
+                                Selected date
+                              </span>
+                              <span className="block text-white text-[14px] sm:text-[15px] font-semibold truncate" style={poppins}>
+                                {selectedDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
+                              </span>
+                            </span>
+                          </span>
+                          <span className="flex items-center gap-1 text-[#1BE1D3] text-[12px] font-semibold flex-shrink-0" style={poppins}>
+                            {calendarOpen ? 'Close' : 'Change date'}
+                            <ChevronRight className={`w-4 h-4 transition-transform duration-200 ${calendarOpen ? 'rotate-90' : ''}`} />
+                          </span>
+                        </button>
 
-                      {/* Week strip */}
-                      <div className="grid grid-cols-7 gap-1.5 sm:gap-2 mb-8">
-                        {weekDays.map((d, i) => {
-                          const isSelected = selectedDate.toDateString() === d.toDateString();
-                          const isToday = d.toDateString() === today.toDateString();
-                          const isBooked = bookedDays.includes(dateKey(d));
-                          return (
-                            <button
-                              key={i}
-                              onClick={() => { setSelectedDate(d); setSelectedTime(''); }}
-                              disabled={isBooked}
-                              aria-label={isBooked ? `${d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} — fully booked` : undefined}
-                              title={isBooked ? 'Fully booked' : undefined}
-                              className={`flex flex-col items-center justify-center gap-1.5 sm:gap-2 py-3 sm:py-4 rounded-2xl border transition-all duration-200
-                                ${isBooked
-                                  ? 'border-white/[0.06] bg-white/[0.01] cursor-not-allowed'
-                                  : isSelected
-                                    ? 'bg-[#1BE1D3] border-[#1BE1D3] shadow-[0_8px_26px_rgba(27,225,211,0.35)]'
-                                    : 'border-white/10 bg-white/[0.02] hover:border-[#1BE1D3]/40 hover:bg-[#1BE1D3]/[0.05]'}`}
-                            >
-                              <span className={`text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.12em] ${isBooked ? 'text-white/20' : isSelected ? 'text-black/60' : 'text-white/40'}`} style={poppins}>
-                                {d.toLocaleDateString('en-US', { weekday: 'short' })}
+                        {calendarOpen && (
+                          <div
+                            role="dialog"
+                            aria-label="Choose a date"
+                            className="mt-2 w-full rounded-2xl border border-[#1BE1D3]/20 bg-[#04110f] p-4 xs:p-5"
+                          >
+                            {/* Month navigation */}
+                            <div className="flex items-center justify-between mb-4">
+                              <button
+                                type="button"
+                                onClick={() => setCalendarMonth(m => new Date(m.getFullYear(), m.getMonth() - 1, 1))}
+                                disabled={calendarMonth.getFullYear() === today.getFullYear() && calendarMonth.getMonth() === today.getMonth()}
+                                aria-label="Previous month"
+                                className="w-10 h-10 rounded-full border border-white/10 bg-white/[0.03] flex items-center justify-center text-white/60 hover:text-[#1BE1D3] hover:border-[#1BE1D3]/40 disabled:opacity-25 disabled:cursor-not-allowed transition-all duration-200"
+                              >
+                                <ChevronLeft className="w-4 h-4" />
+                              </button>
+                              <span className="text-[#1BE1D3] font-semibold text-[13px] sm:text-[14px] tracking-[0.25em] uppercase" style={poppins}>
+                                {calendarMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
                               </span>
-                              <span className={`text-[16px] sm:text-[20px] font-semibold leading-none ${isBooked ? 'text-white/20' : isSelected ? 'text-black' : isToday ? 'text-[#1BE1D3]' : 'text-white/85'}`}>
-                                {d.getDate()}
-                              </span>
-                              {isBooked ? (
-                                <span className="text-[8px] sm:text-[9px] font-semibold uppercase tracking-[0.08em] text-white/30" style={poppins}>
-                                  Full
+                              <button
+                                type="button"
+                                onClick={() => setCalendarMonth(m => new Date(m.getFullYear(), m.getMonth() + 1, 1))}
+                                aria-label="Next month"
+                                className="w-10 h-10 rounded-full border border-white/10 bg-white/[0.03] flex items-center justify-center text-white/60 hover:text-[#1BE1D3] hover:border-[#1BE1D3]/40 transition-all duration-200"
+                              >
+                                <ChevronRight className="w-4 h-4" />
+                              </button>
+                            </div>
+
+                            {/* Weekday labels */}
+                            <div className="grid grid-cols-7 gap-1.5 sm:gap-2 mb-2">
+                              {['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map(w => (
+                                <span key={w} className="text-center text-white/35 text-[11px] font-semibold uppercase tracking-[0.08em] py-1" style={poppins}>
+                                  {w}
                                 </span>
-                              ) : (
-                                <span className={`w-1 h-1 rounded-full ${isToday ? (isSelected ? 'bg-black/50' : 'bg-[#1BE1D3]') : 'bg-transparent'}`} />
-                              )}
-                            </button>
-                          );
-                        })}
+                              ))}
+                            </div>
+
+                            {/* Month grid */}
+                            <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+                              {monthGrid(calendarMonth).map((d, i) => {
+                                if (!d) return <span key={`empty-${i}`} />;
+                                const isPast = d.getTime() < today.getTime();
+                                const isBooked = bookedDays.includes(dateKey(d));
+                                const isClosed = isPast || availableSlotsOn(d, now).length === 0;
+                                const isSelected = selectedDate.toDateString() === d.toDateString();
+                                const isToday = d.toDateString() === today.toDateString();
+                                return (
+                                  <button
+                                    key={dateKey(d)}
+                                    type="button"
+                                    disabled={isClosed || isBooked}
+                                    aria-pressed={isSelected}
+                                    aria-label={isBooked
+                                      ? `${d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} — fully booked`
+                                      : d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+                                    title={isBooked ? 'Fully booked' : undefined}
+                                    onClick={() => {
+                                      setSelectedDate(d);
+                                      setSelectedTime('');
+                                      setCalendarOpen(false);
+                                    }}
+                                    className={`relative flex flex-col items-center justify-center gap-0.5 h-11 sm:h-12 rounded-xl border text-[14px] transition-all duration-150
+                                      ${isBooked
+                                        ? 'border-white/[0.04] bg-white/[0.01] text-white/20 cursor-not-allowed'
+                                        : isClosed
+                                          ? 'border-transparent bg-transparent text-white/15 cursor-not-allowed'
+                                          : isSelected
+                                            ? 'bg-[#1BE1D3] border-[#1BE1D3] text-black font-semibold shadow-[0_6px_18px_rgba(27,225,211,0.3)]'
+                                            : 'border-white/[0.06] bg-white/[0.02] text-white/80 hover:border-[#1BE1D3]/40 hover:text-[#1BE1D3] hover:bg-[#1BE1D3]/[0.06]'}`}
+                                    style={poppins}
+                                  >
+                                    <span className="leading-none">{d.getDate()}</span>
+                                    {isBooked ? (
+                                      <span className={`text-[8px] font-semibold uppercase tracking-[0.06em] leading-none ${isSelected ? 'text-black/60' : 'text-[#1BE1D3]/50'}`}>
+                                        Full
+                                      </span>
+                                    ) : isToday && !isSelected && !isClosed ? (
+                                      <span className="w-1 h-1 rounded-full bg-[#1BE1D3] leading-none" />
+                                    ) : null}
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            <p className="mt-4 text-white/35 text-[11.5px] leading-relaxed" style={poppins}>
+                              Past dates, fully booked days and days with no time slots left can't be selected.
+                            </p>
+                          </div>
+                        )}
                       </div>
 
-                      {/* Time slots — morning */}
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="text-[#1BE1D3] font-semibold text-[12px] tracking-[0.3em] uppercase">
-                          MORNING SLOTS
-                        </span>
-                        <span className="flex items-center gap-1.5 text-white/40 text-[11px]" style={poppins}>
-                          <Clock className="w-3.5 h-3.5 text-[#1BE1D3]/60" /> IST (GMT+5:30)
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 mb-7">
-                        {morningSlots.map(t => {
-                          const isSelected = selectedTime === t;
-                          return (
-                            <button
-                              key={t}
-                              onClick={() => setSelectedTime(t)}
-                              className={`flex items-center justify-center gap-1.5 py-3.5 rounded-xl text-[13px] transition-all duration-200 ${isSelected
-                                ? 'bg-[#1BE1D3] text-black font-semibold shadow-[0_6px_22px_rgba(27,225,211,0.3)]'
-                                : 'border border-white/10 bg-white/[0.02] text-white/60 hover:border-[#1BE1D3]/40 hover:text-[#1BE1D3] hover:bg-[#1BE1D3]/[0.05]'}`}
-                              style={poppins}
-                            >
-                              {isSelected && <Check className="w-3.5 h-3.5" />}
-                              {t}
-                            </button>
-                          );
-                        })}
-                      </div>
+                      {/* Time field — opens the time picker inline */}
+                      <div ref={timeRef} className="relative mb-8">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTimeOpen(o => !o);
+                            setCalendarOpen(false);
+                          }}
+                          aria-haspopup="true"
+                          aria-expanded={timeOpen}
+                          aria-label="Choose a time"
+                          className="w-full flex items-center justify-between gap-3 px-4 sm:px-5 py-4 rounded-2xl border border-white/10 bg-white/[0.02] hover:border-[#1BE1D3]/40 hover:bg-[#1BE1D3]/[0.04] transition-all duration-200 text-left"
+                        >
+                          <span className="flex items-center gap-3 min-w-0">
+                            <span className="w-10 h-10 rounded-xl bg-[#1BE1D3]/10 border border-[#1BE1D3]/25 flex items-center justify-center flex-shrink-0">
+                              <Clock className="w-4 h-4 text-[#1BE1D3]" />
+                            </span>
+                            <span className="min-w-0">
+                              <span className="block text-white/40 text-[10px] font-semibold uppercase tracking-[0.22em]" style={poppins}>
+                                Selected time
+                              </span>
+                              <span className={`block text-[14px] sm:text-[15px] font-semibold truncate ${selectedTime ? 'text-white' : 'text-white/45'}`} style={poppins}>
+                                {selectedTime ? `${selectedTime} IST` : 'Choose a time slot'}
+                              </span>
+                            </span>
+                          </span>
+                          <span className="flex items-center gap-1 text-[#1BE1D3] text-[12px] font-semibold flex-shrink-0" style={poppins}>
+                            {timeOpen ? 'Close' : 'Change time'}
+                            <ChevronRight className={`w-4 h-4 transition-transform duration-200 ${timeOpen ? 'rotate-90' : ''}`} />
+                          </span>
+                        </button>
 
-                      {/* Time slots — evening */}
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="text-[#1BE1D3] font-semibold text-[12px] tracking-[0.3em] uppercase">
-                          EVENING SLOTS
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 mb-8">
-                        {eveningSlots.map(t => {
-                          const isSelected = selectedTime === t;
-                          return (
-                            <button
-                              key={t}
-                              onClick={() => setSelectedTime(t)}
-                              className={`flex items-center justify-center gap-1.5 py-3.5 rounded-xl text-[13px] transition-all duration-200 ${isSelected
-                                ? 'bg-[#1BE1D3] text-black font-semibold shadow-[0_6px_22px_rgba(27,225,211,0.3)]'
-                                : 'border border-white/10 bg-white/[0.02] text-white/60 hover:border-[#1BE1D3]/40 hover:text-[#1BE1D3] hover:bg-[#1BE1D3]/[0.05]'}`}
-                              style={poppins}
-                            >
-                              {isSelected && <Check className="w-3.5 h-3.5" />}
-                              {t}
-                            </button>
-                          );
-                        })}
+                        {timeOpen && (
+                          <div className="mt-2 rounded-2xl border border-[#1BE1D3]/20 bg-[#04110f] p-3 xs:p-4">
+                            {morningLeft.length === 0 && eveningLeft.length === 0 ? (
+                              <p className="text-white/60 text-[12.5px] leading-relaxed py-1.5" style={poppins}>
+                                No slots are left for this day. Please pick another date.
+                              </p>
+                            ) : (
+                              <>
+                                {/* Morning slots */}
+                                {morningLeft.length > 0 && (
+                                  <>
+                                    <div className="flex items-center justify-between mb-3">
+                                      <span className="text-[#1BE1D3] font-semibold text-[11px] tracking-[0.25em] uppercase" style={poppins}>
+                                        Morning slots
+                                      </span>
+                                      <span className="flex items-center gap-1.5 text-white/40 text-[11px]" style={poppins}>
+                                        <Clock className="w-3.5 h-3.5 text-[#1BE1D3]/60" /> IST (GMT+5:30)
+                                      </span>
+                                    </div>
+                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5 mb-5">
+                                      {morningLeft.map(t => {
+                                        const isSelected = selectedTime === t;
+                                        return (
+                                          <button
+                                            key={t}
+                                            type="button"
+                                            aria-pressed={isSelected}
+                                            onClick={() => { setSelectedTime(t); setTimeOpen(false); }}
+                                            className={`flex items-center justify-center gap-1.5 py-3 rounded-xl text-[13px] transition-all duration-200 ${isSelected
+                                              ? 'bg-[#1BE1D3] text-black font-semibold shadow-[0_6px_22px_rgba(27,225,211,0.3)]'
+                                              : 'border border-white/10 bg-white/[0.02] text-white/60 hover:border-[#1BE1D3]/40 hover:text-[#1BE1D3] hover:bg-[#1BE1D3]/[0.05]'}`}
+                                            style={poppins}
+                                          >
+                                            {isSelected && <Check className="w-3.5 h-3.5" />}
+                                            {t}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  </>
+                                )}
+
+                                {/* Evening slots */}
+                                {eveningLeft.length > 0 && (
+                                  <>
+                                    <div className="flex items-center justify-between mb-3">
+                                      <span className="text-[#1BE1D3] font-semibold text-[11px] tracking-[0.25em] uppercase" style={poppins}>
+                                        Evening slots
+                                      </span>
+                                    </div>
+                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">
+                                      {eveningLeft.map(t => {
+                                        const isSelected = selectedTime === t;
+                                        return (
+                                          <button
+                                            key={t}
+                                            type="button"
+                                            aria-pressed={isSelected}
+                                            onClick={() => { setSelectedTime(t); setTimeOpen(false); }}
+                                            className={`flex items-center justify-center gap-1.5 py-3 rounded-xl text-[13px] transition-all duration-200 ${isSelected
+                                              ? 'bg-[#1BE1D3] text-black font-semibold shadow-[0_6px_22px_rgba(27,225,211,0.3)]'
+                                              : 'border border-white/10 bg-white/[0.02] text-white/60 hover:border-[#1BE1D3]/40 hover:text-[#1BE1D3] hover:bg-[#1BE1D3]/[0.05]'}`}
+                                            style={poppins}
+                                          >
+                                            {isSelected && <Check className="w-3.5 h-3.5" />}
+                                            {t}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  </>
+                                )}
+                              </>
+                            )}
+
+                            <p className="mt-3 text-white/35 text-[10.5px] leading-relaxed" style={poppins}>
+                              {selectedDate.toDateString() === today.toDateString()
+                                ? "Today's earlier times have passed — only slots still ahead are shown."
+                                : 'Each consultation runs 30 minutes on Google Meet.'}
+                            </p>
+                          </div>
+                        )}
                       </div>
 
                       {/* Footer summary + CTA */}
