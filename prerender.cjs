@@ -87,7 +87,7 @@ const staticRoutes = {
   "/contact": {
     title: "Contact Yurekh Solutions | Get in Touch for Business Consulting",
     description:
-      "Contact Yurekh Solutions for business consulting, AI solutions, branding, and digital transformation. Call +91 91362 42706 or email yurekhsolutions@gmail.com.",
+      "Contact Yurekh Solutions for business consulting, AI solutions, branding, and digital transformation. Call +91 91362 42706 or email connect@yurekh.com.",
   },
   "/privacy": {
     title: "Privacy Policy",

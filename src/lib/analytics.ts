@@ -8,7 +8,7 @@
  *   - Country / city (via free keyless geo lookup, fire-and-forget)
  *   - Device type, language, timezone
  *
- * All of this lands in the yurekhsolutions@gmail.com inbox with each lead,
+ * All of this lands in the connect@yurekh.com inbox with each lead,
  * so inquiry source is visible globally without any analytics dashboard.
  *
  * Optional: if a real GA4 Measurement ID is ever added below, GA4 also loads.

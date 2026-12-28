@@ -81,7 +81,7 @@ const AIChat = () => {
 
     if (message.includes('contact') || message.includes('reach') || message.includes('talk') || message.includes('get in touch')) {
       return {
-        text: "You can reach us through multiple channels:\n\n📧 **Email**: connect@yurekh.com\n📱 **Phone**: +91 9136242706\n💬 **WhatsApp**: Chat with us directly\n🌐 **Website**: yurekh.com\n\nWhat's your preferred way to connect?",
+        text: "You can reach us through multiple channels:\n\n📧 **New projects**: connect@yurekh.com\n📧 **Company information**: info@yurekh.com\n📧 **Existing clients**: support@yurekh.com\n📱 **Phone**: +91 9136242706\n💬 **WhatsApp**: Chat with us directly\n🌐 **Website**: yurekh.com\n\nWhat's your preferred way to connect?",
         options: ['WhatsApp chat', 'Call now', 'Send email']
       };
     }
@@ -306,7 +306,7 @@ const AIChat = () => {
               <a href="https://wa.me/919136242706" target="_blank" rel="noopener noreferrer" className="flex-shrink-0 flex items-center gap-2 px-3 py-2 rounded-lg bg-white/5 border border-[#1BE1D3]/20 text-white/70 hover:bg-[#1BE1D3]/10 hover:text-[#1BE1D3] transition-all text-xs" style={{ fontFamily: "Poppins, sans-serif" }}>
                 <MessageCircle className="w-3 h-3" /> WhatsApp
               </a>
-              <a href="mailto:yurekhsolutions@gmail.com" className="flex-shrink-0 flex items-center gap-2 px-3 py-2 rounded-lg bg-white/5 border border-[#1BE1D3]/20 text-white/70 hover:bg-[#1BE1D3]/10 hover:text-[#1BE1D3] transition-all text-xs" style={{ fontFamily: "Poppins, sans-serif" }}>
+              <a href="mailto:connect@yurekh.com" className="flex-shrink-0 flex items-center gap-2 px-3 py-2 rounded-lg bg-white/5 border border-[#1BE1D3]/20 text-white/70 hover:bg-[#1BE1D3]/10 hover:text-[#1BE1D3] transition-all text-xs" style={{ fontFamily: "Poppins, sans-serif" }}>
                 <Mail className="w-3 h-3" /> Email
               </a>
               <a href="/bookingform" className="flex-shrink-0 flex items-center gap-2 px-3 py-2 rounded-lg bg-white/5 border border-[#1BE1D3]/20 text-white/70 hover:bg-[#1BE1D3]/10 hover:text-[#1BE1D3] transition-all text-xs" style={{ fontFamily: "Poppins, sans-serif" }}>

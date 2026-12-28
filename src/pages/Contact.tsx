@@ -15,7 +15,7 @@ const ContactPage = () => {
     <>
       <SEOHead
         title="Contact Yurekh Solutions | Get in Touch for Business Consulting"
-        description="Contact Yurekh Solutions for business consulting, AI solutions, branding, and digital transformation. Call +91 91362 42706 or email yurekhsolutions@gmail.com."
+        description="Contact Yurekh Solutions for business consulting, AI solutions, branding, and digital transformation. Call +91 91362 42706 or email connect@yurekh.com."
         keywords="contact yurekh, business consulting contact, AI solutions contact, branding agency contact, digital transformation contact, yurekh solutions contact"
         canonical="https://yurekh.com/contact"
         breadcrumbs={[{ name: "Contact", url: "https://yurekh.com/contact" }]}
@@ -154,7 +154,7 @@ const ContactPage = () => {
 
             {/* Email */}
             <motion.a
-              href="mailto:yurekhsolutions@gmail.com"
+              href="mailto:connect@yurekh.com"
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
@@ -172,7 +172,7 @@ const ContactPage = () => {
                 We respond within 12 hours
               </p>
               <p className="text-[#1BE1D3] font-semibold text-[12px] xs:text-[13px] break-all" style={{ fontFamily: "Poppins, sans-serif" }}>
-                yurekhsolutions@gmail.com
+                connect@yurekh.com
               </p>
             </motion.a>
 
@@ -199,6 +199,79 @@ const ContactPage = () => {
                 Schedule Now
               </p>
             </motion.a>
+          </div>
+        </div>
+      </section>
+
+      {/* Direct Mailboxes by Need */}
+      <section
+        className="relative py-10 xs:py-12 sm:py-16 overflow-hidden"
+        style={{ background: "linear-gradient(135deg, #000000 0%, #0a1a1a 40%, #0b1f1f 70%, #000000 100%)" }}
+      >
+        <div className="relative z-10 max-w-5xl mx-auto px-3 xs:px-4 sm:px-6 md:px-8">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.7 }}
+            className="text-center mb-6 xs:mb-8 sm:mb-10"
+          >
+            <h2
+              className="text-[22px] xs:text-[26px] sm:text-[28px] font-semibold text-white leading-[1.2] mb-2 xs:mb-3"
+            >
+              Email the Right Desk
+            </h2>
+            <p
+              className="text-white/70 text-[13px] xs:text-[14px] sm:text-[15px] leading-[1.7] max-w-2xl mx-auto px-2"
+              style={{ fontFamily: "Poppins, sans-serif", fontWeight: 400 }}
+            >
+              Every message reaches the team that handles it — no forwarding, no waiting
+            </p>
+          </motion.div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {[
+              {
+                label: "New Projects & Partnerships",
+                email: "connect@yurekh.com",
+                note: "Tell us what you're building. First reply within 12 hours.",
+              },
+              {
+                label: "Company Information",
+                email: "info@yurekh.com",
+                note: "Registrations, proposals, invoices, compliance and press.",
+              },
+              {
+                label: "Existing Clients",
+                email: "support@yurekh.com",
+                note: "Live engagements, technical help and post-launch support.",
+              },
+            ].map((desk, idx) => (
+              <motion.a
+                key={desk.email}
+                href={`mailto:${desk.email}`}
+                onClick={() => trackLead(`Contact Desk Email: ${desk.label}`)}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.6, delay: idx * 0.1 }}
+                className="group p-4 xs:p-5 rounded-2xl border border-[#1BE1D3]/20 hover:border-[#1BE1D3]/40 transition-all duration-300"
+                style={{ background: "linear-gradient(135deg, rgba(10,26,26,0.8) 0%, rgba(5,15,15,0.95) 100%)" }}
+              >
+                <div className="w-10 h-10 rounded-xl bg-[#1BE1D3]/10 border border-[#1BE1D3]/20 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+                  <Mail className="w-5 h-5 text-[#1BE1D3]" />
+                </div>
+                <h3 className="text-white text-[14px] xs:text-[15px] font-semibold mb-1">
+                  {desk.label}
+                </h3>
+                <p className="text-[#1BE1D3] font-semibold text-[12px] xs:text-[13px] break-all mb-1.5 group-hover:underline" style={{ fontFamily: "Poppins, sans-serif" }}>
+                  {desk.email}
+                </p>
+                <p className="text-white/60 text-[11px] xs:text-[12px] leading-[1.6]" style={{ fontFamily: "Poppins, sans-serif" }}>
+                  {desk.note}
+                </p>
+              </motion.a>
+            ))}
           </div>
         </div>
       </section>

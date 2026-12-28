@@ -4,7 +4,7 @@
 
 ## PART 1 — SPEED-TO-LEAD: WhatsApp reply templates
 
-Every booking/contact lead now lands in yurekhsolutions@gmail.com (FormSubmit)
+Every booking/contact lead now lands in the connect@yurekh.com inbox (Web3Forms)
 AND opens WhatsApp. Goal: first reply within 1 hour, always. Save these as
 WhatsApp quick replies (Settings → Business Tools → Quick Replies).
 

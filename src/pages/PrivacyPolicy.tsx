@@ -180,7 +180,7 @@ const PrivacyPolicy = () => {
                 </div>
                 <div className="flex items-center gap-3">
                   <Mail className="w-5 h-5 text-[#1BE1D3]" />
-                  <span className="text-white/70 text-[14px]" style={{ fontFamily: "Poppins, sans-serif" }}>connect@yurekh.com</span>
+                  <span className="text-white/70 text-[14px] break-all" style={{ fontFamily: "Poppins, sans-serif" }}>support@yurekh.com</span>
                 </div>
                 <div className="flex items-center gap-3">
                   <Phone className="w-5 h-5 text-[#1BE1D3]" />

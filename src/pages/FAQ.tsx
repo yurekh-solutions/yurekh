@@ -77,7 +77,7 @@ const FAQ = () => {
     },
     {
       question: "How can I apply to join Yurekh Solutions?",
-      answer: "We are selectively growing our partner principal network. We're looking for operators who have run business engagements end-to-end: strategy through execution. If that's you, write to us at yurekhsolutions@gmail.com. Tell us what you've built, who you've built it for, and what you would do differently with the right platform.",
+      answer: "We are selectively growing our partner principal network. We're looking for operators who have run business engagements end-to-end: strategy through execution. If that's you, write to us at connect@yurekh.com. Tell us what you've built, who you've built it for, and what you would do differently with the right platform.",
     },
     {
       question: "How much does it cost to start a business with Yurekh Solutions?",
@@ -113,7 +113,11 @@ const FAQ = () => {
     },
     {
       question: "What support does Yurekh Solutions provide after project completion?",
-      answer: "We offer ongoing Brand Custodianship — a post-launch partnership that includes monthly performance reports, strategic sessions, A/B testing, optimization, vendor management, and growth support. For technology projects, we provide maintenance, updates, and technical support packages. Our goal is to be your long-term growth partner, not just a one-time vendor.",
+      answer: "We offer ongoing Brand Custodianship — a post-launch partnership that includes monthly performance reports, strategic sessions, A/B testing, optimization, vendor management, and growth support. For technology projects, we provide maintenance, updates, and technical support packages — reach the desk directly at support@yurekh.com. Our goal is to be your long-term growth partner, not just a one-time vendor.",
+    },
+    {
+      question: "What email address should I use to contact Yurekh Solutions?",
+      answer: "Three addresses, each routed to the right desk. Write to connect@yurekh.com for new projects, partnerships and careers. Write to info@yurekh.com for company information, registration documents, proposals, invoices and compliance. Write to support@yurekh.com if you are an existing client needing help on a live engagement or post-launch support. Whichever you choose, a member of the team responds within 12 working hours.",
     },
     {
       question: "How do I know if Yurekh Solutions is the right fit for my business?",
@@ -277,7 +281,7 @@ const FAQ = () => {
                 Book a Consultation <ArrowRight className="h-4 w-4 flex-shrink-0" />
               </Link>
               <a
-                href="mailto:yurekhsolutions@gmail.com"
+                href="mailto:connect@yurekh.com"
                 onClick={() => trackLead('FAQ CTA: Email Click', { page: "faq" })}
                 className="inline-flex items-center justify-center gap-2 px-6 sm:px-8 py-4 rounded-full transition-all duration-300 hover:bg-[rgba(27,225,211,0.15)] hover:border-[rgba(27,225,211,0.5)] hover:shadow-[0_0_30px_rgba(27,225,211,0.2)] hover:-translate-y-px w-full sm:w-auto sm:min-w-[260px]"
                 style={{

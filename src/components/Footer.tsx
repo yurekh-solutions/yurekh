@@ -256,7 +256,26 @@ const Footer = () => {
               <div className="flex gap-3 flex-wrap">
                 <a href={whatsAppLink} target="_blank" rel="noopener noreferrer" onClick={() => trackLead('Footer WhatsApp Click')} className="glass-btn text-sm px-4 py-2 rounded-lg text-[#1BE1D3]" style={{ fontFamily: "Poppins, sans-serif" }}>WhatsApp Chat</a>
                 <a href="tel:+919136242706" onClick={() => trackLead('Footer Call Click')} className="glass-btn text-sm px-4 py-2 rounded-lg text-[#1BE1D3]" style={{ fontFamily: "Poppins, sans-serif" }}>Call Now</a>
-                <a href="mailto:yurekhsolutions@gmail.com" onClick={() => trackLead('Footer Email Click')} className="glass-btn text-sm px-4 py-2 rounded-lg text-[#1BE1D3]" style={{ fontFamily: "Poppins, sans-serif" }}>Email Us</a>
+              </div>
+
+              <div className="space-y-1.5">
+                {[
+                  { label: "New projects & partnerships", email: "connect@yurekh.com" },
+                  { label: "Company information", email: "info@yurekh.com" },
+                  { label: "Existing clients & support", email: "support@yurekh.com" },
+                ].map((desk) => (
+                  <p key={desk.email} className="text-white/55 text-xs leading-relaxed" style={{ fontFamily: "Poppins, sans-serif" }}>
+                    {desk.label}:{" "}
+                    <a
+                      href={`mailto:${desk.email}`}
+                      onClick={() => trackLead(`Footer Email: ${desk.label}`)}
+                      className="text-[#1BE1D3]/85 hover:text-[#1BE1D3] underline-offset-2 hover:underline break-all"
+                      style={{ fontFamily: "Poppins, sans-serif" }}
+                    >
+                      {desk.email}
+                    </a>
+                  </p>
+                ))}
               </div>
             </div>
 

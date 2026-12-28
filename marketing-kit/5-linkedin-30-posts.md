@@ -653,7 +653,7 @@ that's the sign.
 
 📲 WhatsApp: +91 91362 42706
 🌐 https://yurekh.com
-✉️ yurekhsolutions@gmail.com
+✉️ connect@yurekh.com
 
 Tell me what you're building. I'll tell you honestly if we can help.
 

@@ -88,8 +88,8 @@ const BookingForm = () => {
     if (submitting) return; // block duplicate submissions
     setSubmitting(true);
     setSubmitError(null);
-    // Email delivery — lands in yurekhsolutions@gmail.com inbox.
-    // Only show success after FormSubmit confirms delivery.
+    // Email delivery — routed to connect@yurekh.com (Web3Forms destination inbox).
+    // Only show success after the service confirms delivery.
     const result = await captureLead('New consultation request — yurekh.com', {
       Date: selectedDate.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }),
       Time: `${selectedTime} IST`,
@@ -316,7 +316,7 @@ const BookingForm = () => {
                           <Calendar className="h-4 w-4 flex-shrink-0" /> Add to Google Calendar
                         </a>
                         <a
-                          href={`mailto:yurekhsolutions@gmail.com?subject=${encodeURIComponent('Consultation Request — ' + formData.firstName)}&body=${encodeURIComponent(generatePlainSummary())}`}
+                          href={`mailto:connect@yurekh.com?subject=${encodeURIComponent('Consultation Request — ' + formData.firstName)}&body=${encodeURIComponent(generatePlainSummary())}`}
                           className={`${ghostBtn} w-full sm:w-auto`} style={ghostStyle}
                         >
                           <Mail className="h-4 w-4 flex-shrink-0" /> Send via Email
