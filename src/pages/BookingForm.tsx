@@ -73,8 +73,12 @@ const BookingForm = () => {
   const today = (() => { const t = new Date(); t.setHours(0, 0, 0, 0); return t; })();
 
   const [bookedDays, setBookedDays] = useState<string[]>(() => loadBookedDays());
+  // selectedDate + selectedTime = the slot the visitor is holding.
+  // viewDate = the day currently open in the picker (it advances once a slot is held).
   const [selectedDate, setSelectedDate] = useState<Date>(() => nextAvailableDay(today, loadBookedDays(), new Date()));
   const [selectedTime, setSelectedTime] = useState<string>('');
+  const [viewDate, setViewDate] = useState<Date>(() => nextAvailableDay(today, loadBookedDays(), new Date()));
+  const [pickedDays, setPickedDays] = useState<string[]>([]);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState<Date>(() => {
     const d = nextAvailableDay(today, loadBookedDays(), new Date());
@@ -100,10 +104,9 @@ const BookingForm = () => {
     const sync = () => {
       const latest = loadBookedDays();
       setBookedDays(latest);
-      if (latest.includes(dateKey(selectedDate))) {
-        const next = nextAvailableDay(selectedDate, latest, new Date());
-        setSelectedDate(next);
-        setSelectedTime('');
+      if (latest.includes(dateKey(viewDate))) {
+        const next = nextAvailableDay(viewDate, latest, new Date());
+        setViewDate(next);
       }
     };
     window.addEventListener('storage', sync);
@@ -112,7 +115,7 @@ const BookingForm = () => {
       window.removeEventListener('storage', sync);
       window.removeEventListener('focus', sync);
     };
-  }, [booked, step, selectedDate, today]);
+  }, [booked, step, viewDate, today]);
 
   // Close the date and time pickers on an outside click or Escape.
   useEffect(() => {
@@ -138,9 +141,35 @@ const BookingForm = () => {
   }, [calendarOpen, timeOpen]);
 
   const now = new Date();
-  const slotsLeft = availableSlotsOn(selectedDate, now);
+  const slotsLeft = availableSlotsOn(viewDate, now);
   const morningLeft = morningSlots.filter(t => slotsLeft.includes(t));
   const eveningLeft = eveningSlots.filter(t => slotsLeft.includes(t));
+  // Days that can't be picked: submitted bookings plus the day held by the current pick.
+  const closedDays = pickedDays.length ? Array.from(new Set([...bookedDays, ...pickedDays])) : bookedDays;
+  const heldKey = selectedTime ? dateKey(selectedDate) : '';
+  const shownTime = heldKey && heldKey === dateKey(viewDate) ? selectedTime : '';
+
+  // Holding a slot closes that whole day and moves the picker to the next open day.
+  const pickSlot = (time: string) => {
+    const key = dateKey(viewDate);
+    setPickedDays(prev => Array.from(new Set([...prev.filter(k => k !== heldKey), key])));
+    setSelectedDate(new Date(viewDate));
+    setSelectedTime(time);
+    setTimeOpen(false);
+    const next = nextAvailableDay(new Date(viewDate.getTime() + 86400000), [...bookedDays, key], new Date());
+    setViewDate(next);
+    setCalendarMonth(new Date(next.getFullYear(), next.getMonth(), 1));
+  };
+
+  // Releasing the hold so the same day can be re-picked from.
+  const changeSlot = () => {
+    if (!selectedTime) return;
+    const back = new Date(selectedDate);
+    setPickedDays(prev => prev.filter(k => k !== dateKey(back)));
+    setViewDate(back);
+    setCalendarMonth(new Date(back.getFullYear(), back.getMonth(), 1));
+    setTimeOpen(true);
+  };
 
   const industries = ['Healthcare', 'E-commerce', 'Real Estate', 'Professional Services', 'Technology', 'Education', 'Manufacturing', 'Retail', 'Finance', 'Food & Beverage', 'Fitness & Wellness', 'Other'];
   const businessSizes = ['Solo Entrepreneur', '2-10 Employees', '11-50 Employees', '51-200 Employees', '200+ Employees'];
@@ -227,6 +256,7 @@ const BookingForm = () => {
     }
     // This date is now taken — the whole day closes and the picker moves on.
     markDayBooked(selectedDate);
+    setPickedDays([]);
     // Open Google Calendar so the visitor can add the requested slot to their calendar
     window.open(generateGoogleCalendarLink(), '_blank');
     setBooked(true);
@@ -441,9 +471,12 @@ const BookingForm = () => {
 
                       <button
                         onClick={() => {
-                          const next = nextAvailableDay(selectedDate, bookedDays, new Date());
+                          const next = nextAvailableDay(new Date(selectedDate.getTime() + 86400000), bookedDays, new Date());
                           setSelectedDate(next);
+                          setViewDate(next);
+                          setCalendarMonth(new Date(next.getFullYear(), next.getMonth(), 1));
                           setSelectedTime('');
+                          setPickedDays([]);
                           setBooked(false);
                           goTo(1);
                         }}
@@ -466,7 +499,7 @@ const BookingForm = () => {
                         <button
                           type="button"
                           onClick={() => {
-                            setCalendarMonth(new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1));
+                            setCalendarMonth(new Date(viewDate.getFullYear(), viewDate.getMonth(), 1));
                             setCalendarOpen(o => !o);
                             setTimeOpen(false);
                           }}
@@ -481,10 +514,10 @@ const BookingForm = () => {
                             </span>
                             <span className="min-w-0">
                               <span className="block text-white/40 text-[10px] font-semibold uppercase tracking-[0.22em]" style={poppins}>
-                                Selected date
+                                Pick a date
                               </span>
                               <span className="block text-white text-[14px] sm:text-[15px] font-semibold truncate" style={poppins}>
-                                {selectedDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
+                                {viewDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
                               </span>
                             </span>
                           </span>
@@ -538,9 +571,9 @@ const BookingForm = () => {
                               {monthGrid(calendarMonth).map((d, i) => {
                                 if (!d) return <span key={`empty-${i}`} />;
                                 const isPast = d.getTime() < today.getTime();
-                                const isBooked = bookedDays.includes(dateKey(d));
+                                const isBooked = closedDays.includes(dateKey(d));
                                 const isClosed = isPast || availableSlotsOn(d, now).length === 0;
-                                const isSelected = selectedDate.toDateString() === d.toDateString();
+                                const isSelected = viewDate.toDateString() === d.toDateString();
                                 const isToday = d.toDateString() === today.toDateString();
                                 return (
                                   <button
@@ -553,7 +586,9 @@ const BookingForm = () => {
                                       : d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
                                     title={isBooked ? 'Fully booked' : undefined}
                                     onClick={() => {
-                                      setSelectedDate(d);
+                                      // Browsing to another day releases the day held by an unpicked slot.
+                                      setViewDate(d);
+                                      setPickedDays(prev => prev.filter(k => k !== heldKey));
                                       setSelectedTime('');
                                       setCalendarOpen(false);
                                     }}
@@ -581,7 +616,7 @@ const BookingForm = () => {
                             </div>
 
                             <p className="mt-4 text-white/35 text-[11.5px] leading-relaxed" style={poppins}>
-                              Past dates, fully booked days and days with no time slots left can't be selected.
+                              Once you pick a slot, that day shows Full and the picker moves to the next open day. Past days and days with no slots left can't be selected.
                             </p>
                           </div>
                         )}
@@ -606,10 +641,10 @@ const BookingForm = () => {
                             </span>
                             <span className="min-w-0">
                               <span className="block text-white/40 text-[10px] font-semibold uppercase tracking-[0.22em]" style={poppins}>
-                                Selected time
+                                Pick a time
                               </span>
-                              <span className={`block text-[14px] sm:text-[15px] font-semibold truncate ${selectedTime ? 'text-white' : 'text-white/45'}`} style={poppins}>
-                                {selectedTime ? `${selectedTime} IST` : 'Choose a time slot'}
+                              <span className={`block text-[14px] sm:text-[15px] font-semibold truncate ${shownTime ? 'text-white' : 'text-white/45'}`} style={poppins}>
+                                {shownTime ? `${shownTime} IST` : 'Choose a time slot'}
                               </span>
                             </span>
                           </span>
@@ -640,13 +675,13 @@ const BookingForm = () => {
                                     </div>
                                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5 mb-5">
                                       {morningLeft.map(t => {
-                                        const isSelected = selectedTime === t;
+                                        const isSelected = shownTime === t;
                                         return (
                                           <button
                                             key={t}
                                             type="button"
                                             aria-pressed={isSelected}
-                                            onClick={() => { setSelectedTime(t); setTimeOpen(false); }}
+                                            onClick={() => pickSlot(t)}
                                             className={`flex items-center justify-center gap-1.5 py-3 rounded-xl text-[13px] transition-all duration-200 ${isSelected
                                               ? 'bg-[#1BE1D3] text-black font-semibold shadow-[0_6px_22px_rgba(27,225,211,0.3)]'
                                               : 'border border-white/10 bg-white/[0.02] text-white/60 hover:border-[#1BE1D3]/40 hover:text-[#1BE1D3] hover:bg-[#1BE1D3]/[0.05]'}`}
@@ -671,13 +706,13 @@ const BookingForm = () => {
                                     </div>
                                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">
                                       {eveningLeft.map(t => {
-                                        const isSelected = selectedTime === t;
+                                        const isSelected = shownTime === t;
                                         return (
                                           <button
                                             key={t}
                                             type="button"
                                             aria-pressed={isSelected}
-                                            onClick={() => { setSelectedTime(t); setTimeOpen(false); }}
+                                            onClick={() => pickSlot(t)}
                                             className={`flex items-center justify-center gap-1.5 py-3 rounded-xl text-[13px] transition-all duration-200 ${isSelected
                                               ? 'bg-[#1BE1D3] text-black font-semibold shadow-[0_6px_22px_rgba(27,225,211,0.3)]'
                                               : 'border border-white/10 bg-white/[0.02] text-white/60 hover:border-[#1BE1D3]/40 hover:text-[#1BE1D3] hover:bg-[#1BE1D3]/[0.05]'}`}
@@ -695,9 +730,9 @@ const BookingForm = () => {
                             )}
 
                             <p className="mt-3 text-white/35 text-[10.5px] leading-relaxed" style={poppins}>
-                              {selectedDate.toDateString() === today.toDateString()
+                              {viewDate.toDateString() === today.toDateString()
                                 ? "Today's earlier times have passed — only slots still ahead are shown."
-                                : 'Each consultation runs 30 minutes on Google Meet.'}
+                                : 'Picking a slot holds that whole day for you.'}
                             </p>
                           </div>
                         )}
@@ -706,12 +741,36 @@ const BookingForm = () => {
                       {/* Footer summary + CTA */}
                       <div className="flex flex-col sm:flex-row sm:items-center gap-4 border-t border-white/[0.06] pt-6">
                         <div className="flex-1 min-w-0">
-                          <p className="text-white text-[14px] font-semibold truncate">
-                            {selectedDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
-                          </p>
-                          <p className={`text-[12px] mt-0.5 ${selectedTime ? 'text-[#1BE1D3]' : 'text-white/40'}`} style={poppins}>
-                            {selectedTime ? `${selectedTime} IST · 30 mins · Google Meet` : 'Select a time slot to continue'}
-                          </p>
+                          {selectedTime ? (
+                            <>
+                              <p className="text-white/40 text-[10px] font-semibold uppercase tracking-[0.22em] mb-1" style={poppins}>
+                                Your slot
+                              </p>
+                              <p className="text-white text-[14px] font-semibold truncate">
+                                {selectedDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+                              </p>
+                              <p className="text-[12px] mt-0.5 text-[#1BE1D3]" style={poppins}>
+                                {selectedTime} IST · 30 mins · Google Meet
+                              </p>
+                              <button
+                                type="button"
+                                onClick={changeSlot}
+                                className="mt-1.5 text-white/45 text-[12px] underline underline-offset-4 hover:text-[#1BE1D3] transition-colors duration-200"
+                                style={poppins}
+                              >
+                                Change slot
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <p className="text-white text-[14px] font-semibold truncate">
+                                {viewDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+                              </p>
+                              <p className="text-[12px] mt-0.5 text-white/40" style={poppins}>
+                                Pick a time slot to hold this day
+                              </p>
+                            </>
+                          )}
                         </div>
                         <button
                           onClick={() => goTo(2)}
