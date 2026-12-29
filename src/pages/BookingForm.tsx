@@ -23,13 +23,17 @@ const loadBookedDays = (): string[] => {
     if (typeof window === "undefined") return [];
     const raw = window.localStorage.getItem(BOOKED_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
+    const all = Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
+    // Past bookings drop out of the picker — only today and upcoming days matter.
+    const current = all.filter(k => k >= dateKey(new Date()));
+    if (current.length !== all.length) window.localStorage.setItem(BOOKED_KEY, JSON.stringify(current));
+    return current;
   } catch {
     return [];
   }
 };
-const morningSlots = ['10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM', '12:00 PM', '12:30 PM', '01:00 PM'];
-const eveningSlots = ['06:30 PM', '07:00 PM', '07:30 PM', '08:00 PM', '08:30 PM', '09:00 PM', '09:30 PM', '10:00 PM'];
+const morningSlots = ['08:00 AM', '08:30 AM', '09:00 AM', '09:30 AM', '10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM', '12:00 PM', '12:30 PM', '01:00 PM'];
+const eveningSlots = ['05:00 PM', '05:30 PM', '06:00 PM', '06:30 PM', '07:00 PM', '07:30 PM', '08:00 PM', '08:30 PM', '09:00 PM', '09:30 PM', '10:00 PM'];
 const allSlots = [...morningSlots, ...eveningSlots];
 // Minutes since midnight for a slot label like "06:30 PM".
 const slotMinutes = (t: string): number => {
@@ -570,21 +574,25 @@ const BookingForm = () => {
                             <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
                               {monthGrid(calendarMonth).map((d, i) => {
                                 if (!d) return <span key={`empty-${i}`} />;
-                                const isPast = d.getTime() < today.getTime();
+                                // Previous dates are never shown — only today and upcoming days appear.
+                                if (d.getTime() < today.getTime()) return <span key={`past-${dateKey(d)}`} aria-hidden="true" />;
+                                const dateLabel = d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
                                 const isBooked = closedDays.includes(dateKey(d));
-                                const isClosed = isPast || availableSlotsOn(d, now).length === 0;
+                                // Today whose slots have all passed also reads as full.
+                                const isDayOver = availableSlotsOn(d, now).length === 0;
+                                const isFull = isBooked || isDayOver;
                                 const isSelected = viewDate.toDateString() === d.toDateString();
                                 const isToday = d.toDateString() === today.toDateString();
                                 return (
                                   <button
                                     key={dateKey(d)}
                                     type="button"
-                                    disabled={isClosed || isBooked}
+                                    disabled={isFull}
                                     aria-pressed={isSelected}
-                                    aria-label={isBooked
-                                      ? `${d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} — fully booked`
-                                      : d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
-                                    title={isBooked ? 'Fully booked' : undefined}
+                                    aria-label={isFull
+                                      ? `${dateLabel} — ${isBooked ? 'fully booked' : 'no slots left today'}`
+                                      : dateLabel}
+                                    title={isFull ? (isBooked ? 'Fully booked' : 'No slots left today') : undefined}
                                     onClick={() => {
                                       // Browsing to another day releases the day held by an unpicked slot.
                                       setViewDate(d);
@@ -593,21 +601,19 @@ const BookingForm = () => {
                                       setCalendarOpen(false);
                                     }}
                                     className={`relative flex flex-col items-center justify-center gap-0.5 h-11 sm:h-12 rounded-xl border text-[14px] transition-all duration-150
-                                      ${isBooked
+                                      ${isFull
                                         ? 'border-white/[0.04] bg-white/[0.01] text-white/20 cursor-not-allowed'
-                                        : isClosed
-                                          ? 'border-transparent bg-transparent text-white/15 cursor-not-allowed'
-                                          : isSelected
-                                            ? 'bg-[#1BE1D3] border-[#1BE1D3] text-black font-semibold shadow-[0_6px_18px_rgba(27,225,211,0.3)]'
-                                            : 'border-white/[0.06] bg-white/[0.02] text-white/80 hover:border-[#1BE1D3]/40 hover:text-[#1BE1D3] hover:bg-[#1BE1D3]/[0.06]'}`}
+                                        : isSelected
+                                          ? 'bg-[#1BE1D3] border-[#1BE1D3] text-black font-semibold shadow-[0_6px_18px_rgba(27,225,211,0.3)]'
+                                          : 'border-white/[0.06] bg-white/[0.02] text-white/80 hover:border-[#1BE1D3]/40 hover:text-[#1BE1D3] hover:bg-[#1BE1D3]/[0.06]'}`}
                                     style={poppins}
                                   >
                                     <span className="leading-none">{d.getDate()}</span>
-                                    {isBooked ? (
+                                    {isFull ? (
                                       <span className={`text-[8px] font-semibold uppercase tracking-[0.06em] leading-none ${isSelected ? 'text-black/60' : 'text-[#1BE1D3]/50'}`}>
                                         Full
                                       </span>
-                                    ) : isToday && !isSelected && !isClosed ? (
+                                    ) : isToday && !isSelected ? (
                                       <span className="w-1 h-1 rounded-full bg-[#1BE1D3] leading-none" />
                                     ) : null}
                                   </button>
@@ -615,9 +621,7 @@ const BookingForm = () => {
                               })}
                             </div>
 
-                            <p className="mt-4 text-white/35 text-[11.5px] leading-relaxed" style={poppins}>
-                              Once you pick a slot, that day shows Full and the picker moves to the next open day. Past days and days with no slots left can't be selected.
-                            </p>
+                           
                           </div>
                         )}
                       </div>
